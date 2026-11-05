@@ -14,6 +14,7 @@ class UserController extends Controller
     use AuthorizesRequests;
 
     public function index(Request $request): View
+    
     {
         $this->authorize('viewAny', User::class);
 
