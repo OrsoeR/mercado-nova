@@ -139,6 +139,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Códigos OTP asociados a este usuario.
+     */
+    public function loginOtps(): HasMany
+    {
+        return $this->hasMany(LoginOtp::class, 'user_id');
+    }
+
+    /**
      * Consulta las categorías asociadas a los productos de este usuario.
      */
     public function categoriasDeProductos(): Builder

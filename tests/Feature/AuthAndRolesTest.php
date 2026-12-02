@@ -2,8 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\LoginOtp;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class AuthAndRolesTest extends TestCase
@@ -12,7 +16,15 @@ class AuthAndRolesTest extends TestCase
 
     public function test_invitado_ve_paginas_publicas(): void
     {
-        foreach (['/', '/quienes-somos', '/mision-vision', '/ubicacion', '/contacto', '/login', '/registro'] as $url) {
+        foreach ([
+            '/',
+            '/quienes-somos',
+            '/mision-vision',
+            '/ubicacion',
+            '/contacto',
+            '/login',
+            '/registro',
+        ] as $url) {
             $this->get($url)->assertOk();
         }
     }
@@ -71,6 +83,11 @@ class AuthAndRolesTest extends TestCase
 
     public function test_login_redirige_segun_rol(): void
     {
+        Mail::fake();
+
+        // Desactivar el límite de solicitudes solo en esta prueba.
+        $this->withoutMiddleware(ThrottleRequests::class);
+
         $roles = [
             'cliente' => 'cliente.dashboard',
             'empleado' => 'empleado.dashboard',
@@ -83,13 +100,31 @@ class AuthAndRolesTest extends TestCase
                 'password' => 'Password123',
             ]);
 
+            // Enviar las credenciales.
             $this->post('/login', [
                 'email' => $user->email,
                 'password' => 'Password123',
+            ])->assertRedirect(route('otp.show'));
+
+            // Recuperar el OTP generado.
+            $otp = LoginOtp::where('user_id', $user->id)
+                ->latest()
+                ->firstOrFail();
+
+            // Establecer un código conocido para la prueba.
+            $otp->update([
+                'code_hash' => Hash::make('123456'),
+            ]);
+
+            // Verificar el segundo factor.
+            $this->post(route('otp.verify'), [
+                'code' => '123456',
             ])->assertRedirect(route($route));
 
+            // Comprobar acceso al dashboard.
             $this->get(route($route))->assertOk();
 
+            // Cerrar sesión.
             $this->post('/logout')->assertRedirect('/');
 
             $this->assertGuest();

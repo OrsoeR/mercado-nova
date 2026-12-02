@@ -2,6 +2,10 @@
 
 namespace App\Models;
 
+use App\Models\ProductoImagen;
+use App\Models\User;
+use App\Models\Categoria;
+use App\Models\Venta;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -46,5 +50,10 @@ class Producto extends Model
     public function ventas(): HasMany
     {
         return $this->hasMany(Venta::class, 'producto_id');
+    }
+
+    public function imagenes(): HasMany
+    {
+        return $this->hasMany(ProductoImagen::class, 'producto_id');
     }
 }
