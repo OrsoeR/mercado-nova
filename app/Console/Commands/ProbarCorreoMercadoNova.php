@@ -17,7 +17,7 @@ class ProbarCorreoMercadoNova extends Command
         $venta = Venta::find($this->argument('venta_id'));
 
         if (!$venta) {
-            $this->error('La venta no existe.');
+            $this->error('La venta no existe .');
             return self::FAILURE;
         }
 
@@ -31,7 +31,7 @@ class ProbarCorreoMercadoNova extends Command
                 }
             );
 
-            $this->info('Correo de prueba enviado correctamente.');
+            $this->info('Correo de prueba enviado correctamente .');
 
             return self::SUCCESS;
         } catch (\Throwable $e) {

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title>Prueba de correo - Mercado Nova</title>
 </head>
-<body style="font-family: Arial, sans-serif; background: #f4f4f4; padding: 20px;">
+<body style="font-family: Arial, sans-serif; background : #f4f4f4; padding: 20px;">
     <div style="max-width: 600px; margin: auto; background: #ffffff; padding: 30px; border-radius: 10px;">
         <h1 style="color: #159b85;">Mercado Nova</h1>
         <h2>¡Prueba de correo exitosa!</h2>
