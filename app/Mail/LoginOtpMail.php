@@ -22,6 +22,6 @@ class LoginOtpMail extends Mailable
     public function build()
     {
         return $this->subject('Código de verificación - Mercado Nova')
-            ->view('emails.login-otp ');
+            ->view('emails.login-otp');
     }
 }
