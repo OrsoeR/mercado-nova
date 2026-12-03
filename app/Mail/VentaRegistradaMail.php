@@ -13,27 +13,36 @@ class VentaRegistradaMail extends Mailable
 {
     use Queueable, SerializesModels;
 
+    /**
+     * @param  string  $destinatario  'vendedor' o 'comprador': define el contenido del correo.
+     */
     public function __construct(
-        public Venta $venta
+        public Venta $venta,
+        public string $destinatario = 'comprador'
     ) {
         $this->venta->loadMissing([
             'producto',
             'cliente',
             'vendedor',
+            'gerenteValidador',
         ]);
     }
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Confirmación de compra - Mercado Nova'
+            subject: $this->destinatario === 'vendedor'
+                ? 'Vendiste un producto - Mercado Nova'
+                : 'Tu compra fue validada - Mercado Nova'
         );
     }
 
     public function content(): Content
     {
         return new Content(
-            view: 'emails.venta-registrada'
+            view: $this->destinatario === 'vendedor'
+                ? 'emails.venta-vendedor'
+                : 'emails.venta-comprador'
         );
     }
 }

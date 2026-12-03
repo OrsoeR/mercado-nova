@@ -229,26 +229,29 @@ class VentaController extends Controller
             'gerenteValidador',
         ])->findOrFail($ventaId);
 
-        // Preparar los destinatarios.
-        $destinatarios = collect([
-            $ventaValidada->cliente,
-            $ventaValidada->vendedor,
-        ])
-            ->filter(fn ($usuario) => $usuario && $usuario->email)
-            ->unique('email')
-            ->values();
+        // Cada destinatario recibe su propia versión del correo:
+        // el vendedor, el producto vendido y los datos del comprador;
+        // el comprador, el correo del vendedor y cómo contactarlo.
+        $envios = [
+            'vendedor' => $ventaValidada->vendedor,
+            'comprador' => $ventaValidada->cliente,
+        ];
 
-        // Enviar correo al cliente y vendedor.
-        foreach ($destinatarios as $destinatario) {
+        foreach ($envios as $tipo => $destinatario) {
+            if (! $destinatario?->email) {
+                continue;
+            }
+
             try {
                 Mail::to($destinatario->email)->send(
-                    new VentaRegistradaMail($ventaValidada)
+                    new VentaRegistradaMail($ventaValidada, $tipo)
                 );
 
                 Log::channel('ventas')->info(
                     'Correo de venta validada enviado',
                     [
                         'venta_id' => $ventaValidada->id,
+                        'tipo' => $tipo,
                         'destinatario_id' => $destinatario->id,
                         'destinatario_email' => $destinatario->email,
                         'gerente_id' => $gerenteId,
@@ -259,6 +262,7 @@ class VentaController extends Controller
                     'Error al enviar correo de venta validada',
                     [
                         'venta_id' => $ventaValidada->id,
+                        'tipo' => $tipo,
                         'destinatario_id' => $destinatario->id,
                         'destinatario_email' => $destinatario->email,
                         'error' => $e->getMessage(),
