@@ -10,11 +10,20 @@ use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
+    /**
+     * Correos reales de las cuentas principales.
+     * Aquí llegan los códigos OTP cuando MAIL_MAILER=smtp.
+     */
+    private const EMAIL_ADMIN    = 'L23270090@tuxtla.tecnm.mx';
+    private const EMAIL_GERENTE  = 'Joanorsoeruizalvarez@gmail.com';
+    private const EMAIL_EMPLEADO = 'danielhorabatresveces@gmail.com';
+
     public function run(): void
     {
-        // Administrador de demostración
-        $admin = User::updateOrCreate(
-            ['email' => 'admin@mercadonova.mx'],
+        // Administrador
+        $this->guardarUsuario(
+            ['admin@mercadonova.mx'], // correo anterior (se migra si existe)
+            self::EMAIL_ADMIN,
             [
                 'name' => 'Admin Mercado Nova',
                 'role' => User::ROLE_ADMINISTRADOR,
@@ -23,30 +32,39 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // Gerentes
-        $gerentes = [
-            ['Laura Gerente', 'gerente1@mercadonova.mx', '9611000001'],
-            ['Miguel Gerente', 'gerente2@mercadonova.mx', '9611000002'],
-        ];
+        // Gerente principal (correo real)
+        $this->guardarUsuario(
+            ['gerente1@mercadonova.mx'],
+            self::EMAIL_GERENTE,
+            [
+                'name' => 'Laura Gerente',
+                'role' => User::ROLE_GERENTE,
+                'phone' => '9611000001',
+                'password' => Hash::make('Password123'),
+            ]
+        );
 
-        foreach ($gerentes as [$nombre, $email, $telefono]) {
-            User::updateOrCreate(
-                ['email' => $email],
-                [
-                    'name' => $nombre,
-                    'role' => User::ROLE_GERENTE,
-                    'phone' => $telefono,
-                    'password' => Hash::make('Password123'),
-                ]
-            );
-        }
+        // Segundo gerente de demostración
+        $this->guardarUsuario(
+            [],
+            'gerente2@mercadonova.mx',
+            [
+                'name' => 'Miguel Gerente',
+                'role' => User::ROLE_GERENTE,
+                'phone' => '9611000002',
+                'password' => Hash::make('Password123'),
+            ]
+        );
 
-        // Seis vendedores (rol empleado)
+        // Seis vendedores (rol empleado). El vendedor 1 usa el correo real.
         $vendedores = [];
 
         for ($i = 1; $i <= 6; $i++) {
-            $vendedores[] = User::updateOrCreate(
-                ['email' => "vendedor{$i}@mercadonova.mx"],
+            $esReal = $i === 1;
+
+            $vendedores[] = $this->guardarUsuario(
+                $esReal ? ['vendedor1@mercadonova.mx'] : [],
+                $esReal ? self::EMAIL_EMPLEADO : "vendedor{$i}@mercadonova.mx",
                 [
                     'name' => "Vendedor {$i}",
                     'role' => User::ROLE_EMPLEADO,
@@ -56,10 +74,11 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        // Diez clientes
+        // Diez clientes de demostración
         for ($i = 1; $i <= 10; $i++) {
-            User::updateOrCreate(
-                ['email' => "cliente{$i}@mercadonova.mx"],
+            $this->guardarUsuario(
+                [],
+                "cliente{$i}@mercadonova.mx",
                 [
                     'name' => "Cliente {$i}",
                     'role' => User::ROLE_CLIENTE,
@@ -116,5 +135,26 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->command?->info('Mercado Nova: usuarios, categorías y productos preparados.');
+    }
+
+    /**
+     * Crea o actualiza un usuario por su correo.
+     * Si todavía existe con un correo anterior, conserva la misma fila
+     * (mismo id, productos y ventas) y solo le cambia el correo.
+     * Es seguro ejecutarlo varias veces.
+     */
+    private function guardarUsuario(array $emailsAnteriores, string $email, array $datos): User
+    {
+        $user = User::where('email', $email)->first();
+
+        if (!$user && $emailsAnteriores) {
+            $user = User::whereIn('email', $emailsAnteriores)->first();
+        }
+
+        $user ??= new User();
+
+        $user->forceFill(array_merge($datos, ['email' => $email]))->save();
+
+        return $user;
     }
 }
