@@ -11,18 +11,20 @@ use Illuminate\Support\Facades\Hash;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Correos reales de las cuentas principales.
-     * Aquí llegan los códigos OTP cuando MAIL_MAILER=smtp.
+     * Cuentas principales (alias de Gmail: todos los códigos OTP
+     * llegan a la bandeja de mercadonova085@gmail.com).
      */
+    
+    //'mercadonova085+cliente@gmail.com'  --cnt= hMMmhGEPuuXpjv4
     private const EMAIL_ADMIN    = 'mercadonova085+admin@gmail.com';
     private const EMAIL_GERENTE  = 'mercadonova085+gerente@gmail.com';
     private const EMAIL_EMPLEADO = 'mercadonova085+empelado@gmail.com';
-    //'mercadonova085+cliente@gmail.com'  --cnt= hMMmhGEPuuXpjv4
+
     public function run(): void
     {
-        // Administrador
+        // Administrador (si existe con un correo anterior, se migra)
         $this->guardarUsuario(
-            ['admin@mercadonova.mx'], // correo anterior (se migra si existe)
+            ['admin@mercadonova.mx', 'L23270090@tuxtla.tecnm.mx'],
             self::EMAIL_ADMIN,
             [
                 'name' => 'Admin Mercado Nova',
@@ -32,9 +34,9 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // Gerente principal (correo real)
+        // Gerente principal
         $this->guardarUsuario(
-            ['gerente1@mercadonova.mx'],
+            ['gerente1@mercadonova.mx', 'Joanorsoeruizalvarez@gmail.com'],
             self::EMAIL_GERENTE,
             [
                 'name' => 'Laura Gerente',
@@ -56,15 +58,17 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // Seis vendedores (rol empleado). El vendedor 1 usa el correo real.
+        // Seis vendedores (rol empleado). El vendedor 1 usa el correo principal.
         $vendedores = [];
 
         for ($i = 1; $i <= 6; $i++) {
-            $esReal = $i === 1;
+            $esPrincipal = $i === 1;
 
             $vendedores[] = $this->guardarUsuario(
-                $esReal ? ['vendedor1@mercadonova.mx'] : [],
-                $esReal ? self::EMAIL_EMPLEADO : "vendedor{$i}@mercadonova.mx",
+                $esPrincipal
+                    ? ['vendedor1@mercadonova.mx', 'danielhorabatresveces@gmail.com']
+                    : [],
+                $esPrincipal ? self::EMAIL_EMPLEADO : "vendedor{$i}@mercadonova.mx",
                 [
                     'name' => "Vendedor {$i}",
                     'role' => User::ROLE_EMPLEADO,
@@ -105,34 +109,58 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        // Productos: mínimo tres por vendedor.
-        $productosBase = [
+        // Catálogo: solo estos productos, todos del Vendedor 1.
+        $catalogo = [
             ['Café artesanal', 'Café de altura de Chiapas.', 180, 'Café'],
             ['Miel natural', 'Miel natural artesanal de Chiapas.', 120, 'Miel'],
             ['Chocolate artesanal', 'Chocolate artesanal elaborado en Chiapas.', 95, 'Cacao'],
+            // Productos nuevos
+            ['Figura de barro', 'Figura de barro pintada a mano por artesanos de Chiapas.', 220, 'Artesanías'],
+            ['Collar de ámbar', 'Collar artesanal con ámbar de Chiapas.', 350, 'Accesorios'],
         ];
 
-        foreach ($vendedores as $vendedor) {
-            foreach ($productosBase as [$nombre, $descripcion, $precio, $categoriaNombre]) {
-                $producto = Producto::firstOrCreate(
-                    [
-                        'nombre' => $nombre . ' - ' . $vendedor->id,
-                        'usuario_id' => $vendedor->id,
-                    ],
-                    [
-                        'descripcion' => $descripcion,
-                        'precio' => $precio,
-                        'existencia' => 20,
-                    ]
-                );
+        $vendedorPrincipal = $vendedores[0];
+        $idsDelCatalogo = [];
 
-                $categoria = Categoria::where('nombre', $categoriaNombre)->first();
+        foreach ($catalogo as [$nombre, $descripcion, $precio, $categoriaNombre]) {
+            $producto = Producto::firstOrCreate(
+                [
+                    'nombre' => $nombre,
+                    'usuario_id' => $vendedorPrincipal->id,
+                ],
+                [
+                    'descripcion' => $descripcion,
+                    'precio' => $precio,
+                    'existencia' => 20,
+                ]
+            );
 
-                if ($categoria) {
-                    $producto->categorias()->syncWithoutDetaching([$categoria->id]);
-                }
+            $idsDelCatalogo[] = $producto->id;
+
+            $categoria = Categoria::where('nombre', $categoriaNombre)->first();
+
+            if ($categoria) {
+                $producto->categorias()->syncWithoutDetaching([$categoria->id]);
             }
         }
+
+        // Elimina todos los demás productos (copias por vendedor, demostración, etc.).
+        // Los que ya tienen ventas NO se borran: la base lo impide y se perdería
+        // el historial de compras.
+        $sobrantes = Producto::whereNotIn('id', $idsDelCatalogo)
+            ->doesntHave('ventas')
+            ->get();
+
+        foreach ($sobrantes as $sobrante) {
+            $sobrante->delete(); // imágenes y categorías se borran en cascada
+        }
+
+        $conVentas = Producto::whereNotIn('id', $idsDelCatalogo)->count();
+
+        $this->command?->info(
+            'Productos eliminados: ' . $sobrantes->count()
+            . '. Conservados por tener ventas: ' . $conVentas . '.'
+        );
 
         $this->command?->info('Mercado Nova: usuarios, categorías y productos preparados.');
     }
