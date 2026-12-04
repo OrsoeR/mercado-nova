@@ -14,10 +14,10 @@ class DatabaseSeeder extends Seeder
      * Correos reales de las cuentas principales.
      * Aquí llegan los códigos OTP cuando MAIL_MAILER=smtp.
      */
-    private const EMAIL_ADMIN    = 'L23270090@tuxtla.tecnm.mx';
-    private const EMAIL_GERENTE  = 'Joanorsoeruizalvarez@gmail.com';
-    private const EMAIL_EMPLEADO = 'danielhorabatresveces@gmail.com';
-
+    private const EMAIL_ADMIN    = 'mercadonova085+admin@gmail.com';
+    private const EMAIL_GERENTE  = 'mercadonova085+gerente@gmail.com';
+    private const EMAIL_EMPLEADO = 'mercadonova085+empelado@gmail.com';
+    //'mercadonova085+cliente@gmail.com'  --cnt= hMMmhGEPuuXpjv4
     public function run(): void
     {
         // Administrador
