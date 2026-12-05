@@ -19,6 +19,10 @@
         <div class="alert alert-success">{{ session('success') }}</div>
     @endif
 
+    @if (session('error'))
+        <div class="alert alert-danger">{{ session('error') }}</div>
+    @endif
+
     @if ($errors->any())
         <div class="alert alert-danger">
             <ul class="mb-0">
@@ -41,47 +45,104 @@
                             <th>Vendedor</th>
                             <th>Fecha</th>
                             <th>Total</th>
+                            <th>Estado</th>
                             <th>Acciones</th>
                         </tr>
                     </thead>
+
                     <tbody>
                         @forelse ($ventas as $venta)
                             <tr>
                                 <td>{{ $venta->id }}</td>
-                                <td>{{ $venta->producto->nombre ?? 'Producto no disponible' }}</td>
-                                <td>{{ $venta->cliente->name ?? 'Cliente no disponible' }}</td>
-                                <td>{{ $venta->vendedor->name ?? 'Vendedor no disponible' }}</td>
-                                <td>{{ $venta->fecha?->format('d/m/Y') }}</td>
-                                <td>${{ number_format((float) $venta->total, 2) }}</td>
+
                                 <td>
-                                    <a href="{{ route('ventas.show', $venta) }}"
-                                       class="btn btn-sm btn-outline-info">
-                                        Ver
-                                    </a>
+                                    {{ $venta->producto->nombre ?? 'Producto no disponible' }}
+                                </td>
 
-                                    @can('update', $venta)
-                                        <a href="{{ route('ventas.edit', $venta) }}"
-                                           class="btn btn-sm btn-outline-warning">
-                                            Editar
+                                <td>
+                                    {{ $venta->cliente->name ?? 'Cliente no disponible' }}
+                                </td>
+
+                                <td>
+                                    {{ $venta->vendedor->name ?? 'Vendedor no disponible' }}
+                                </td>
+
+                                <td>
+                                    {{ $venta->fecha?->format('d/m/Y') }}
+                                </td>
+
+                                <td>
+                                    ${{ number_format((float) $venta->total, 2) }}
+                                </td>
+
+                                <td>
+                                    @if ($venta->estado === 'validada')
+                                        <span class="badge bg-success">
+                                            Validada
+                                        </span>
+                                    @else
+                                        <span class="badge bg-warning text-dark">
+                                            Pendiente
+                                        </span>
+                                    @endif
+                                </td>
+
+                                <td>
+                                    <div class="d-flex flex-wrap gap-1">
+
+                                        <a href="{{ route('ventas.show', $venta) }}"
+                                           class="btn btn-sm btn-outline-info">
+                                            Ver
                                         </a>
-                                    @endcan
 
-                                    @can('delete', $venta)
-                                        <form action="{{ route('ventas.destroy', $venta) }}"
-                                              method="POST" class="d-inline"
-                                              onsubmit="return confirm('¿Deseas eliminar esta venta?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">
-                                                Eliminar
-                                            </button>
-                                        </form>
-                                    @endcan
+                                        @can('validar', $venta)
+                                            @if ($venta->estado === 'pendiente')
+                                                <form action="{{ route('ventas.validar', $venta) }}"
+                                                      method="POST"
+                                                      class="d-inline"
+                                                      onsubmit="return confirm('¿Confirmas la validación de esta venta?')">
+                                                    @csrf
+
+                                                    <button type="submit"
+                                                            class="btn btn-sm btn-success">
+                                                        Validar
+                                                    </button>
+                                                </form>
+                                            @endif
+                                        @endcan
+
+                                        @can('update', $venta)
+                                            @if ($venta->estado === 'pendiente')
+                                                <a href="{{ route('ventas.edit', $venta) }}"
+                                                   class="btn btn-sm btn-outline-warning">
+                                                    Editar
+                                                </a>
+                                            @endif
+                                        @endcan
+
+                                        @can('delete', $venta)
+                                            <form action="{{ route('ventas.destroy', $venta) }}"
+                                                  method="POST"
+                                                  class="d-inline"
+                                                  onsubmit="return confirm('¿Deseas eliminar esta venta?')">
+                                                @csrf
+                                                @method('DELETE')
+
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-danger">
+                                                    Eliminar
+                                                </button>
+                                            </form>
+                                        @endcan
+
+                                    </div>
                                 </td>
                             </tr>
+
                         @empty
                             <tr>
-                                <td colspan="7" class="text-center text-muted py-4">
+                                <td colspan="8"
+                                    class="text-center text-muted py-4">
                                     Todavía no hay ventas registradas.
                                 </td>
                             </tr>

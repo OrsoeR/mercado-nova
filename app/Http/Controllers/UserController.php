@@ -48,21 +48,22 @@ class UserController extends Controller
         ]);
     }
 
-    /**
-     * Mostrar el formulario para crear usuarios.
-     */
     public function create(): View
     {
         $this->authorize('create', User::class);
 
+        $roles = auth()->user()->isAdministrador()
+            ? User::ROLES
+            : [
+                User::ROLE_CLIENTE => User::ROLES[User::ROLE_CLIENTE],
+                User::ROLE_EMPLEADO => User::ROLES[User::ROLE_EMPLEADO],
+            ];
+
         return view('usuarios.create', [
-            'roles' => User::ROLES,
+            'roles' => $roles,
         ]);
     }
 
-    /**
-     * Guardar un usuario nuevo.
-     */
     public function store(UserRequest $request): RedirectResponse
     {
         $this->authorize('create', User::class);
@@ -74,9 +75,6 @@ class UserController extends Controller
             ->with('success', 'Usuario creado correctamente.');
     }
 
-    /**
-     * Mostrar los detalles de un usuario.
-     */
     public function show(User $usuario): View
     {
         $this->authorize('view', $usuario);
@@ -86,9 +84,6 @@ class UserController extends Controller
         ]);
     }
 
-    /**
-     * Mostrar el formulario para editar un usuario.
-     */
     public function edit(User $usuario): View
     {
         $this->authorize('update', $usuario);
@@ -97,6 +92,7 @@ class UserController extends Controller
             ? User::ROLES
             : [
                 User::ROLE_CLIENTE => User::ROLES[User::ROLE_CLIENTE],
+                User::ROLE_EMPLEADO => User::ROLES[User::ROLE_EMPLEADO],
             ];
 
         return view('usuarios.edit', [
@@ -105,9 +101,6 @@ class UserController extends Controller
         ]);
     }
 
-    /**
-     * Actualizar un usuario.
-     */
     public function update(
         UserRequest $request,
         User $usuario
@@ -116,7 +109,6 @@ class UserController extends Controller
 
         $data = $request->validated();
 
-        // Si la contraseña está vacía, conservar la actual.
         if (empty($data['password'])) {
             unset($data['password']);
         }
@@ -128,9 +120,6 @@ class UserController extends Controller
             ->with('success', 'Usuario actualizado correctamente.');
     }
 
-    /**
-     * Eliminar un usuario.
-     */
     public function destroy(
         Request $request,
         User $usuario

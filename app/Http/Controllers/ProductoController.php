@@ -6,8 +6,10 @@ use App\Http\Requests\StoreProductoRequest;
 use App\Http\Requests\UpdateProductoRequest;
 use App\Models\Categoria;
 use App\Models\Producto;
+use App\Models\ProductoImagen;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ProductoController extends Controller
@@ -16,7 +18,7 @@ class ProductoController extends Controller
     {
         $this->authorize('viewAny', Producto::class);
 
-        $productos = Producto::with(['usuario', 'categorias'])
+        $productos = Producto::with(['usuario', 'categorias', 'imagenes'])
             ->latest()
             ->paginate(10);
 
@@ -36,11 +38,12 @@ class ProductoController extends Controller
     {
         $data = $request->validated();
 
-        // El usuario autenticado queda asociado al producto.
         $data['usuario_id'] = $request->user()->id;
 
         $categorias = $data['categorias'] ?? [];
-        unset($data['categorias']);
+        $imagenes = $data['imagenes'] ?? [];
+
+        unset($data['categorias'], $data['imagenes']);
 
         $producto = Producto::create($data);
 
@@ -48,9 +51,19 @@ class ProductoController extends Controller
             $producto->categorias()->sync($categorias);
         }
 
+        foreach ($imagenes as $indice => $imagen) {
+            $ruta = $imagen->store('productos', 'public');
+
+            $producto->imagenes()->create([
+                'ruta' => $ruta,
+                'principal' => $indice === 0,
+            ]);
+        }
+
         Log::channel('productos')->info('Producto creado', [
             'producto_id' => $producto->id,
             'usuario_id' => $request->user()->id,
+            'cantidad_imagenes' => count($imagenes),
             'ip' => $request->ip(),
         ]);
 
@@ -63,7 +76,7 @@ class ProductoController extends Controller
     {
         $this->authorize('view', $producto);
 
-        $producto->load(['usuario', 'categorias']);
+        $producto->load(['usuario', 'categorias', 'imagenes']);
 
         return view('productos.show', compact('producto'));
     }
@@ -74,7 +87,7 @@ class ProductoController extends Controller
 
         $categorias = Categoria::orderBy('nombre')->get();
 
-        $producto->load('categorias');
+        $producto->load(['categorias', 'imagenes']);
 
         return view('productos.edit', compact('producto', 'categorias'));
     }
@@ -85,26 +98,111 @@ class ProductoController extends Controller
     ): RedirectResponse {
         $data = $request->validated();
 
-        // Guardar las categorías antes de retirarlas de los datos del producto.
         $categorias = $data['categorias'] ?? null;
-        unset($data['categorias']);
+        $imagenes = $data['imagenes'] ?? [];
+
+        unset($data['categorias'], $data['imagenes']);
 
         $producto->update($data);
 
-        // Sincronizar categorías solo si se enviaron en la solicitud.
         if ($categorias !== null) {
             $producto->categorias()->sync($categorias);
+        }
+
+        foreach ($imagenes as $imagen) {
+            $ruta = $imagen->store('productos', 'public');
+
+            $producto->imagenes()->create([
+                'ruta' => $ruta,
+                'principal' => false,
+            ]);
         }
 
         Log::channel('productos')->info('Producto actualizado', [
             'producto_id' => $producto->id,
             'usuario_id' => $request->user()->id,
+            'cantidad_imagenes_nuevas' => count($imagenes),
             'ip' => $request->ip(),
         ]);
 
         return redirect()
             ->route('productos.index')
             ->with('success', 'Producto actualizado correctamente.');
+    }
+
+    public function principalImagen(
+        Producto $producto,
+        ProductoImagen $imagen
+    ): RedirectResponse {
+        $this->authorize('update', $producto);
+
+        if ($imagen->producto_id !== $producto->id) {
+            abort(404);
+        }
+
+        // Desmarcar las imágenes anteriores.
+        $producto->imagenes()->update([
+            'principal' => false,
+        ]);
+
+        // Marcar la imagen seleccionada.
+        $imagen->update([
+            'principal' => true,
+        ]);
+
+        Log::channel('productos')->info('Imagen principal cambiada', [
+            'producto_id' => $producto->id,
+            'imagen_id' => $imagen->id,
+            'usuario_id' => request()->user()->id,
+            'ip' => request()->ip(),
+        ]);
+
+        return redirect()
+            ->route('productos.edit', $producto)
+            ->with('success', 'Imagen principal actualizada correctamente.');
+    }
+
+    public function destroyImagen(
+        Producto $producto,
+        ProductoImagen $imagen
+    ): RedirectResponse {
+        $this->authorize('update', $producto);
+
+        if ($imagen->producto_id !== $producto->id) {
+            abort(404);
+        }
+
+        $eraPrincipal = $imagen->principal;
+        $ruta = $imagen->ruta;
+        $imagenId = $imagen->id;
+
+        // Eliminar el archivo físico.
+        Storage::disk('public')->delete($ruta);
+
+        // Eliminar registro de imagen.
+        $imagen->delete();
+
+        // Si se eliminó la principal, elegir otra.
+        if ($eraPrincipal) {
+            $siguienteImagen = $producto->imagenes()->first();
+
+            if ($siguienteImagen) {
+                $siguienteImagen->update([
+                    'principal' => true,
+                ]);
+            }
+        }
+
+        Log::channel('productos')->info('Imagen de producto eliminada', [
+            'producto_id' => $producto->id,
+            'imagen_id' => $imagenId,
+            'usuario_id' => request()->user()->id,
+            'ip' => request()->ip(),
+        ]);
+
+        return redirect()
+            ->route('productos.edit', $producto)
+            ->with('success', 'Imagen eliminada correctamente.');
     }
 
     public function destroy(Producto $producto): RedirectResponse
@@ -114,6 +212,12 @@ class ProductoController extends Controller
         $id = $producto->id;
         $usuarioId = request()->user()->id;
 
+        // Eliminar archivos físicos.
+        foreach ($producto->imagenes as $imagen) {
+            Storage::disk('public')->delete($imagen->ruta);
+        }
+
+        // Eliminar producto.
         $producto->delete();
 
         Log::channel('productos')->info('Producto eliminado', [

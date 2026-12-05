@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('content')
@@ -15,7 +16,7 @@
         </div>
     @endif
 
-    <form action="{{ route('productos.store') }}" method="POST">
+    <form action="{{ route('productos.store') }}" method="POST" enctype="multipart/form-data">
         @csrf
 
         <div class="mb-3">
@@ -97,6 +98,25 @@
 
             <small class="text-muted">
                 Puedes seleccionar varias categorías.
+            </small>
+        </div>
+
+        {{-- Imágenes del producto --}}
+        <div class="mb-3">
+            <label for="imagenes" class="form-label">Imágenes del producto</label>
+
+            <input
+                id="imagenes"
+                name="imagenes[]"
+                type="file"
+                class="form-control"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+            >
+
+            <small class="text-muted">
+                Puedes seleccionar varias imágenes JPG, PNG o WEBP.
+                Máximo 2 MB por imagen.
             </small>
         </div>
 
