@@ -18,13 +18,13 @@ class DatabaseSeeder extends Seeder
     //'mercadonova085+cliente@gmail.com'  --cnt= hMMmhGEPuuXpjv4
     private const EMAIL_ADMIN    = 'mercadonova085+admin@gmail.com';
     private const EMAIL_GERENTE  = 'mercadonova085+gerente@gmail.com';
-    private const EMAIL_EMPLEADO = 'mercadonova085+empelado@gmail.com';
+    private const EMAIL_EMPLEADO = 'mercadonova085+empleado@gmail.com';
 
     public function run(): void
     {
         // Administrador (si existe con un correo anterior, se migra)
         $this->guardarUsuario(
-            ['admin@mercadonova.mx', 'L23270090@tuxtla.tecnm.mx'],
+            ['admin@mercadonova.mx', 'mercadonova085+admin@gmail.com'],
             self::EMAIL_ADMIN,
             [
                 'name' => 'Admin Mercado Nova',
@@ -36,7 +36,7 @@ class DatabaseSeeder extends Seeder
 
         // Gerente principal
         $this->guardarUsuario(
-            ['gerente1@mercadonova.mx', 'Joanorsoeruizalvarez@gmail.com'],
+            ['gerente1@mercadonova.mx', 'mercadonova085+gerente@gmail.com'],
             self::EMAIL_GERENTE,
             [
                 'name' => 'Laura Gerente',
@@ -66,7 +66,7 @@ class DatabaseSeeder extends Seeder
 
             $vendedores[] = $this->guardarUsuario(
                 $esPrincipal
-                    ? ['vendedor1@mercadonova.mx', 'danielhorabatresveces@gmail.com']
+                    ? ['vendedor1@mercadonova.mx', 'mercadonova085+empleado@gmail.com']
                     : [],
                 $esPrincipal ? self::EMAIL_EMPLEADO : "vendedor{$i}@mercadonova.mx",
                 [
