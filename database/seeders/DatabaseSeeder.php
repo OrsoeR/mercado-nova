@@ -14,83 +14,53 @@ class DatabaseSeeder extends Seeder
      * Cuentas principales (alias de Gmail: todos los códigos OTP
      * llegan a la bandeja de mercadonova085@gmail.com).
      */
-    
-    //'mercadonova085+cliente@gmail.com'  --cnt= hMMmhGEPuuXpjv4
-    private const EMAIL_ADMIN    = 'mercadonova085+admin@gmail.com';
-    private const EMAIL_GERENTE  = 'mercadonova085+gerente@gmail.com';
-    private const EMAIL_EMPLEADO = 'mercadonova085+empleado@gmail.com';
+    public const EMAIL_ADMIN    = 'mercadonova085+admin@gmail.com';
+    public const EMAIL_GERENTE  = 'mercadonova085+gerente@gmail.com';
+    public const EMAIL_EMPLEADO = 'mercadonova085+empleado@gmail.com';
+
+    private const TELEFONO = '9611000000';
 
     public function run(): void
     {
-        // Administrador (si existe con un correo anterior, se migra)
+        // Administrador
         $this->guardarUsuario(
-            ['admin@mercadonova.mx', 'mercadonova085+admin@gmail.com'],
+            ['admin@mercadonova.mx', 'L23270090@tuxtla.tecnm.mx'],
             self::EMAIL_ADMIN,
             [
-                'name' => 'Admin Mercado Nova',
+                'name' => 'admin1',
                 'role' => User::ROLE_ADMINISTRADOR,
-                'phone' => '9611000000',
+                'phone' => self::TELEFONO,
                 'password' => Hash::make('nimda'),
             ]
         );
 
-        // Gerente principal
+        // Gerente
         $this->guardarUsuario(
-            ['gerente1@mercadonova.mx', 'mercadonova085+gerente@gmail.com'],
+            ['gerente1@mercadonova.mx', 'Joanorsoeruizalvarez@gmail.com'],
             self::EMAIL_GERENTE,
             [
-                'name' => 'Laura Gerente',
+                'name' => 'gerente1',
                 'role' => User::ROLE_GERENTE,
-                'phone' => '9611000001',
+                'phone' => self::TELEFONO,
                 'password' => Hash::make('Password123'),
             ]
         );
 
-        // Segundo gerente de demostración
-        $this->guardarUsuario(
-            [],
-            'gerente2@mercadonova.mx',
+        // Empleado (vendedor)
+        $vendedor = $this->guardarUsuario(
             [
-                'name' => 'Miguel Gerente',
-                'role' => User::ROLE_GERENTE,
-                'phone' => '9611000002',
+                'vendedor1@mercadonova.mx',
+                'mercadonova085+empelado@gmail.com',
+                'danielhorabatresveces@gmail.com',
+            ],
+            self::EMAIL_EMPLEADO,
+            [
+                'name' => 'vendedor1',
+                'role' => User::ROLE_EMPLEADO,
+                'phone' => self::TELEFONO,
                 'password' => Hash::make('Password123'),
             ]
         );
-
-        // Seis vendedores (rol empleado). El vendedor 1 usa el correo principal.
-        $vendedores = [];
-
-        for ($i = 1; $i <= 6; $i++) {
-            $esPrincipal = $i === 1;
-
-            $vendedores[] = $this->guardarUsuario(
-                $esPrincipal
-                    ? ['vendedor1@mercadonova.mx', 'mercadonova085+empleado@gmail.com']
-                    : [],
-                $esPrincipal ? self::EMAIL_EMPLEADO : "vendedor{$i}@mercadonova.mx",
-                [
-                    'name' => "Vendedor {$i}",
-                    'role' => User::ROLE_EMPLEADO,
-                    'phone' => '96110000' . (10 + $i),
-                    'password' => Hash::make('Password123'),
-                ]
-            );
-        }
-
-        // Diez clientes de demostración
-        for ($i = 1; $i <= 10; $i++) {
-            $this->guardarUsuario(
-                [],
-                "cliente{$i}@mercadonova.mx",
-                [
-                    'name' => "Cliente {$i}",
-                    'role' => User::ROLE_CLIENTE,
-                    'phone' => '96120000' . $i,
-                    'password' => Hash::make('Password123'),
-                ]
-            );
-        }
 
         // Categorías
         $categorias = [
@@ -109,24 +79,22 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        // Catálogo: solo estos productos, todos del Vendedor 1.
+        // Catálogo: solo estos productos, todos del empleado.
         $catalogo = [
             ['Café artesanal', 'Café de altura de Chiapas.', 180, 'Café'],
             ['Miel natural', 'Miel natural artesanal de Chiapas.', 120, 'Miel'],
             ['Chocolate artesanal', 'Chocolate artesanal elaborado en Chiapas.', 95, 'Cacao'],
-            // Productos nuevos
             ['Figura de barro', 'Figura de barro pintada a mano por artesanos de Chiapas.', 220, 'Artesanías'],
             ['Collar de ámbar', 'Collar artesanal con ámbar de Chiapas.', 350, 'Accesorios'],
         ];
 
-        $vendedorPrincipal = $vendedores[0];
         $idsDelCatalogo = [];
 
         foreach ($catalogo as [$nombre, $descripcion, $precio, $categoriaNombre]) {
             $producto = Producto::firstOrCreate(
                 [
                     'nombre' => $nombre,
-                    'usuario_id' => $vendedorPrincipal->id,
+                    'usuario_id' => $vendedor->id,
                 ],
                 [
                     'descripcion' => $descripcion,
@@ -144,9 +112,8 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        // Elimina todos los demás productos (copias por vendedor, demostración, etc.).
-        // Los que ya tienen ventas NO se borran: la base lo impide y se perdería
-        // el historial de compras.
+        // Elimina los demás productos. Los que ya tienen ventas NO se borran:
+        // la base lo impide y se perdería el historial de compras.
         $sobrantes = Producto::whereNotIn('id', $idsDelCatalogo)
             ->doesntHave('ventas')
             ->get();
@@ -155,13 +122,12 @@ class DatabaseSeeder extends Seeder
             $sobrante->delete(); // imágenes y categorías se borran en cascada
         }
 
-        $conVentas = Producto::whereNotIn('id', $idsDelCatalogo)->count();
+        $productosConVentas = Producto::whereNotIn('id', $idsDelCatalogo)->count();
 
         $this->command?->info(
             'Productos eliminados: ' . $sobrantes->count()
-            . '. Conservados por tener ventas: ' . $conVentas . '.'
+            . ". Conservados por tener ventas: {$productosConVentas}."
         );
-
         $this->command?->info('Mercado Nova: usuarios, categorías y productos preparados.');
     }
 
