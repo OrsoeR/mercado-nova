@@ -4,11 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreVentaRequest;
 use App\Http\Requests\UpdateVentaRequest;
+use App\Mail\VentaRegistradaMail;
 use App\Models\Producto;
 use App\Models\Venta;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 
 class VentaController extends Controller
@@ -23,11 +26,13 @@ class VentaController extends Controller
             'producto',
             'cliente',
             'vendedor',
+            'gerenteValidador',
         ]);
 
-        // El administrador puede consultar todas las ventas.
-        // Los demás usuarios solo consultan las propias.
-        if (! $usuario->hasRole('administrador')) {
+        if (! $usuario->hasRole(
+            User::ROLE_GERENTE,
+            User::ROLE_ADMINISTRADOR
+        )) {
             $consulta->where(function ($query) use ($usuario) {
                 $query->where('cliente_id', $usuario->id)
                     ->orWhere('vendedor_id', $usuario->id);
@@ -71,6 +76,7 @@ class VentaController extends Controller
                 'vendedor_id' => $producto->usuario_id,
                 'fecha' => $datos['fecha'],
                 'total' => $producto->precio,
+                'estado' => 'pendiente',
             ]);
         });
 
@@ -80,11 +86,12 @@ class VentaController extends Controller
             'cliente_id' => $venta->cliente_id,
             'vendedor_id' => $venta->vendedor_id,
             'total' => $venta->total,
+            'estado' => $venta->estado,
             'ip' => $request->ip(),
         ]);
 
         return redirect()
-            ->route('ventas.index')
+            ->route('ventas.show', $venta)
             ->with('success', 'Venta registrada correctamente.');
     }
 
@@ -92,7 +99,12 @@ class VentaController extends Controller
     {
         $this->authorize('view', $venta);
 
-        $venta->load(['producto', 'cliente', 'vendedor']);
+        $venta->load([
+            'producto',
+            'cliente',
+            'vendedor',
+            'gerenteValidador',
+        ]);
 
         return view('ventas.show', compact('venta'));
     }
@@ -115,17 +127,19 @@ class VentaController extends Controller
         $ventaId = $venta->id;
 
         DB::transaction(function () use ($datos, $ventaId) {
-            // Bloquear la venta para evitar actualizaciones simultáneas.
             $ventaActual = Venta::whereKey($ventaId)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if ($ventaActual->estado !== 'pendiente') {
+                abort(422, 'No se puede modificar una venta validada.');
+            }
 
             $productoAnteriorId = $ventaActual->producto_id;
             $productoNuevoId = $datos['producto_id']
                 ?? $productoAnteriorId;
 
             if ($productoNuevoId !== $productoAnteriorId) {
-                // Bloquear los productos en orden de ID.
                 $ids = collect([
                     $productoAnteriorId,
                     $productoNuevoId,
@@ -153,10 +167,7 @@ class VentaController extends Controller
                     abort(422, 'El nuevo producto no tiene existencias.');
                 }
 
-                // Devolver una unidad al producto anterior.
                 $productoAnterior->increment('existencia', 1);
-
-                // Descontar una unidad del nuevo producto.
                 $productoNuevo->decrement('existencia', 1);
 
                 $ventaActual->producto_id = $productoNuevo->id;
@@ -181,6 +192,93 @@ class VentaController extends Controller
             ->with('success', 'Venta actualizada correctamente.');
     }
 
+    public function validar(Venta $venta): RedirectResponse
+    {
+        $this->authorize('validar', $venta);
+
+        $ventaId = $venta->id;
+        $gerenteId = request()->user()->id;
+
+        DB::transaction(function () use ($ventaId, $gerenteId) {
+            $ventaActual = Venta::whereKey($ventaId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($ventaActual->estado !== 'pendiente') {
+                abort(422, 'Esta venta ya fue validada.');
+            }
+
+            $ventaActual->update([
+                'estado' => 'validada',
+                'validada_at' => now(),
+                'validada_por' => $gerenteId,
+            ]);
+        });
+
+        Log::channel('ventas')->info('Venta validada', [
+            'venta_id' => $ventaId,
+            'gerente_id' => $gerenteId,
+            'ip' => request()->ip(),
+        ]);
+
+        // Recuperar la venta con sus relaciones.
+        $ventaValidada = Venta::with([
+            'producto',
+            'cliente',
+            'vendedor',
+            'gerenteValidador',
+        ])->findOrFail($ventaId);
+
+        // Cada destinatario recibe su propia versión del correo:
+        // el vendedor, el producto vendido y los datos del comprador;
+        // el comprador, el correo del vendedor y cómo contactarlo.
+        $envios = [
+            'vendedor' => $ventaValidada->vendedor,
+            'comprador' => $ventaValidada->cliente,
+        ];
+
+        foreach ($envios as $tipo => $destinatario) {
+            if (! $destinatario?->email) {
+                continue;
+            }
+
+            try {
+                Mail::to($destinatario->email)->send(
+                    new VentaRegistradaMail($ventaValidada, $tipo)
+                );
+
+                Log::channel('ventas')->info(
+                    'Correo de venta validada enviado',
+                    [
+                        'venta_id' => $ventaValidada->id,
+                        'tipo' => $tipo,
+                        'destinatario_id' => $destinatario->id,
+                        'destinatario_email' => $destinatario->email,
+                        'gerente_id' => $gerenteId,
+                    ]
+                );
+            } catch (\Throwable $e) {
+                Log::channel('ventas')->error(
+                    'Error al enviar correo de venta validada',
+                    [
+                        'venta_id' => $ventaValidada->id,
+                        'tipo' => $tipo,
+                        'destinatario_id' => $destinatario->id,
+                        'destinatario_email' => $destinatario->email,
+                        'error' => $e->getMessage(),
+                    ]
+                );
+            }
+        }
+
+        return redirect()
+            ->route('ventas.show', $ventaValidada)
+            ->with(
+                'success',
+                'La venta fue validada. Se procesaron los correos de confirmación.'
+            );
+    }
+
     public function destroy(Venta $venta): RedirectResponse
     {
         $this->authorize('delete', $venta);
@@ -196,7 +294,6 @@ class VentaController extends Controller
                 $ventaActual->producto_id
             )->lockForUpdate()->firstOrFail();
 
-            // Restaurar el inventario antes de eliminar la venta.
             $producto->increment('existencia', 1);
 
             $ventaActual->delete();

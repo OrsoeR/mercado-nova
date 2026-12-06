@@ -1,51 +1,138 @@
-# Mercado Nova · E-commerce (Primera entrega)
+# Mercado Nova — Plataforma E-commerce
 
-Proyecto en Laravel 13 con autenticación manual y tres niveles de acceso: **Cliente**, **Empleado** y **Gerente**.
+Sistema de comercio electrónico desarrollado con **Laravel 13**, PHP y MySQL, enfocado en la gestión de productos, vendedores, clientes, compras y validación de ventas.
 
-## Funcionalidades
+El proyecto permite administrar un catálogo de productos, gestionar carritos de compra, registrar ventas, cargar comprobantes de pago y controlar el acceso mediante roles y políticas de autorización.
 
-- Página de inicio y páginas públicas: Quiénes somos, Misión y visión, Ubicación, Contáctanos.
-- Inicio de sesión y registro propios (sin paquetes), con validación de datos.
-- Redirección automática al dashboard de cada rol.
-- Middleware `role:` que protege las rutas por nivel de acceso.
-- CRUD de usuarios (solo Gerente) con búsqueda, filtro por rol y paginación.
-- Cerrar sesión para todos los usuarios autenticados.
+**Repositorio:** https://github.com/OrsoeR/mercado-nova
 
-## Requisitos (solo para la instalación local)
+**Rama principal de trabajo:** `mini-proyecto-2`
 
-- PHP 8.3 o superior
+---
+
+## 1. Tecnologías utilizadas
+
+- PHP 8.5
+- Laravel 13
+- MySQL 8.4
 - Composer
-- MySQL (XAMPP, Laragon o similar)
+- Blade
+- HTML y CSS
+- JavaScript
+- Eloquent ORM
+- PHPUnit
 
-## Opción A: con Docker (recomendada)
+## 2. Roles del sistema
 
-Solo necesitas Docker Desktop. No hace falta instalar PHP, Composer ni MySQL.
+El sistema contempla cuatro roles:
+
+| Rol | Funciones principales |
+|---|---|
+| Administrador | Administración general, usuarios, productos, ventas y estadísticas. |
+| Gerente | Supervisión de operaciones y validación de ventas pendientes. |
+| Empleado (vendedor) | Administración de sus productos y seguimiento de ventas. |
+| Cliente | Consulta del catálogo, carrito, compras y comprobantes de pago. |
+
+El acceso a las funcionalidades se controla mediante middleware, Policies y autorización desde los controladores.
+
+## 3. Funcionalidades implementadas
+
+### 3.1 Autenticación y seguridad
+- Registro de clientes.
+- Inicio y cierre de sesión.
+- Verificación de identidad mediante código OTP numérico.
+- Código OTP con vigencia de cinco minutos.
+- Almacenamiento seguro del código de verificación.
+- Envío de códigos mediante correo electrónico.
+- Protección de rutas según el rol del usuario.
+
+### 3.2 Catálogo y productos
+- Consulta del catálogo público.
+- Registro, edición y eliminación de productos.
+- Administración de categorías.
+- Asociación de productos con categorías.
+- Carga de múltiples imágenes por producto.
+- Selección de imagen principal.
+- Control de existencias y precios.
+
+### 3.3 Carrito y compras
+- Agregar productos al carrito.
+- Actualizar cantidades.
+- Eliminar productos del carrito.
+- Registrar compras.
+- Validar existencias antes de completar una compra.
+- Descontar inventario al registrar una venta.
+- Consultar pedidos.
+
+### 3.4 Ventas y comprobantes
+- Registro y consulta de ventas.
+- Estado de validación de las ventas.
+- Validación de ventas pendientes por el administrador o gerente autorizado.
+- Carga de comprobantes de pago.
+- Almacenamiento privado de comprobantes.
+- Descarga protegida de comprobantes.
+- Notificaciones por correo al comprador y vendedor.
+
+### 3.5 Panel administrativo
+- Dashboard por tipo de usuario.
+- Estadísticas generales.
+- Consulta de usuarios, vendedores y clientes.
+- Productos y categorías.
+- Información de ventas y productos más vendidos.
+
+## 4. Requisitos de instalación
+
+Para ejecutar el proyecto localmente se necesita:
+
+- PHP 8.3 o superior.
+- Composer.
+- MySQL 8 o superior.
+- Git.
+- Extensiones de PHP requeridas por Laravel y sus dependencias.
+
+## 5. Instalación del proyecto
+
+Clonar el repositorio:
 
 ```bash
-docker compose up -d --build
-docker compose logs -f app      # espera a ver "Server running on [http://0.0.0.0:8000]"; sal con Ctrl+C
-docker compose exec app php artisan db:seed
+git clone https://github.com/OrsoeR/mercado-nova.git
 ```
 
-- Aplicación: http://localhost:8000
-- phpMyAdmin: http://localhost:8080 (root / secret)
-- Pruebas: `docker compose exec app php artisan test`
-- Rutas: `docker compose exec app php artisan route:list --except-vendor`
-- Apagar: `docker compose down` (agrega `-v` para borrar también la base de datos)
-
-## Opción B: instalación local (XAMPP / Laragon)
+Entrar al directorio:
 
 ```bash
-git clone https://github.com/USUARIO/ecommerce.git
-cd ecommerce
+cd mercado-nova
+```
+
+Instalar las dependencias:
+
+```bash
 composer install
-cp .env.example .env        # en Windows: copy .env.example .env
+```
+
+Crear el archivo de configuración:
+
+```bash
+cp .env.example .env
+```
+
+Generar la llave de aplicación:
+
+```bash
 php artisan key:generate
 ```
 
-Crea una base de datos vacía llamada `ecommerce` en MySQL (phpMyAdmin o `CREATE DATABASE ecommerce;`) y revisa usuario/contraseña en `.env`:
+## 6. Configuración de la base de datos
 
+Crear una base de datos MySQL llamada:
+
+```sql
+CREATE DATABASE ecommerce;
 ```
+
+Configurar las siguientes variables en el archivo `.env`:
+
+```env
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
@@ -54,42 +141,145 @@ DB_USERNAME=root
 DB_PASSWORD=
 ```
 
-Luego:
+Ajustar el usuario y contraseña de acuerdo con la instalación local de MySQL.
+
+Ejecutar las migraciones:
 
 ```bash
-php artisan migrate --seed
+php artisan migrate
+```
+
+Cargar los datos de demostración:
+
+```bash
+php artisan db:seed
+```
+
+El seeder principal prepara usuarios, categorías y productos de demostración. Utiliza operaciones de creación o actualización para las cuentas y evita eliminar los registros existentes.
+
+**Importante:** para una instalación nueva, la base de datos debe estar creada y disponible antes de ejecutar estos comandos.
+
+## 7. Configuración del correo electrónico
+
+El sistema utiliza correo electrónico para enviar códigos OTP y notificaciones relacionadas con las ventas.
+
+El archivo `.env.example` viene configurado con el controlador de correo `log`, adecuado para desarrollo sin envío real.
+
+Para habilitar el envío mediante SMTP, configurar las variables de correo en `.env` de acuerdo con el proveedor utilizado:
+
+```env
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.example.com
+MAIL_PORT=587
+MAIL_USERNAME=tu_usuario
+MAIL_PASSWORD=tu_contraseña
+MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS=correo@example.com
+MAIL_FROM_NAME="${APP_NAME}"
+```
+
+Sustituir los valores de ejemplo por los datos reales del proveedor. No publicar credenciales ni contraseñas en GitHub.
+
+## 8. Almacenamiento de archivos
+
+Las imágenes de productos utilizan el almacenamiento público de Laravel.
+
+Para habilitar el acceso público a los archivos:
+
+```bash
+php artisan storage:link
+```
+
+Los comprobantes de pago se almacenan en un espacio privado y su descarga se realiza mediante rutas protegidas y autorización.
+
+## 9. Usuarios de demostración
+
+Las siguientes cuentas se encuentran definidas en `database/seeders/DatabaseSeeder.php`.
+
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Administrador | admin@mercadonova.mx | nimda |
+| Gerente | gerente1@mercadonova.mx | Password123 |
+| Gerente | gerente2@mercadonova.mx | Password123 |
+| Vendedor | vendedor1@mercadonova.mx | Password123 |
+| Vendedor | vendedor2@mercadonova.mx | Password123 |
+| Cliente | cliente1@mercadonova.mx | Password123 |
+| Cliente | cliente2@mercadonova.mx | Password123 |
+
+El seeder también genera seis vendedores y diez clientes, además de las categorías y los productos de demostración.
+
+Estas credenciales son exclusivamente para pruebas y demostraciones.
+
+## 10. Ejecutar el proyecto
+
+Iniciar el servidor de desarrollo:
+
+```bash
 php artisan serve
 ```
 
-Abre http://127.0.0.1:8000
+Abrir en el navegador:
 
-## Usuarios de prueba
+http://127.0.0.1:8000
 
-Contraseña de todos: `Password123`
+## 11. Ejecutar las pruebas automatizadas
 
-| Rol      | Correo                    |
-|----------|---------------------------|
-| Gerente  | gerente@mercadonova.mx    |
-| Empleado | empleado@mercadonova.mx   |
-| Cliente  | cliente@mercadonova.mx    |
-
-## Pruebas automáticas
+Para ejecutar todas las pruebas:
 
 ```bash
 php artisan test
 ```
 
-## Archivos principales
+**Resultado de la última ejecución registrada durante el desarrollo:**
 
-| Qué                         | Dónde |
-|-----------------------------|-------|
-| Rutas                       | `routes/web.php` |
-| Login / logout              | `app/Http/Controllers/Auth/LoginController.php` |
-| Registro                    | `app/Http/Controllers/Auth/RegisterController.php` |
-| Validación del registro     | `app/Http/Requests/RegisterRequest.php` |
-| CRUD de usuarios            | `app/Http/Controllers/UserController.php` |
-| Validación del CRUD         | `app/Http/Requests/UserRequest.php` |
-| Middleware de roles         | `app/Http/Middleware/RoleMiddleware.php` (alias en `bootstrap/app.php`) |
-| Modelo con roles            | `app/Models/User.php` |
-| Migración del rol           | `database/migrations/2026_10_18_000001_add_role_and_phone_to_users_table.php` |
-| Vistas                      | `resources/views/` (`pages/`, `auth/`, `dashboards/`, `usuarios/`) |
+- 28 pruebas aprobadas.
+- 134 aserciones.
+- 0 pruebas fallidas.
+
+## 12. Estructura principal del proyecto
+
+| Directorio o archivo | Descripción |
+|---|---|
+| `app/Http/Controllers/` | Controladores de la aplicación. |
+| `app/Http/Requests/` | Validaciones de formularios. |
+| `app/Models/` | Modelos Eloquent. |
+| `app/Policies/` | Políticas de autorización. |
+| `app/Mail/` | Clases para envío de correos. |
+| `database/migrations/` | Estructura de la base de datos. |
+| `database/seeders/` | Datos iniciales y de demostración. |
+| `resources/views/` | Vistas Blade. |
+| `routes/web.php` | Definición de rutas web. |
+| `storage/` | Archivos y registros de la aplicación. |
+| `tests/` | Pruebas automatizadas. |
+
+## 13. Rutas principales
+
+| Módulo | Ruta |
+|---|---|
+| Inicio | `/` |
+| Inicio de sesión | `/login` |
+| Registro | `/registro` |
+| Verificación OTP | `/verificar-otp` |
+| Catálogo | `/catalogo` |
+| Productos | `/productos` |
+| Categorías | `/categorias` |
+| Carrito | `/carrito` |
+| Pedidos | `/pedidos` |
+| Ventas | `/ventas` |
+| Usuarios | `/usuarios` |
+| Dashboard administrador | `/administrador/dashboard` |
+| Dashboard gerente | `/gerente/dashboard` |
+| Dashboard empleado | `/empleado/dashboard` |
+| Dashboard cliente | `/cliente/dashboard` |
+
+El acceso a las rutas depende de la autenticación y los permisos del usuario.
+
+## 14. Autor
+
+**Proyecto:** Mercado Nova  
+**Repositorio:** [OrsoeR/mercado-nova](https://github.com/OrsoeR/mercado-nova)  
+**Rama de desarrollo:** `mini-proyecto-2`
+
+---
+
+*Mercado Nova — Plataforma de comercio electrónico.*

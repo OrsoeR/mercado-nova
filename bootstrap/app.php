@@ -24,6 +24,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(
             fn (Request $request) => route($request->user()->dashboardRoute())
         );
+
+        // Railway entrega el tráfico HTTPS a través de un proxy:
+        // se confía en sus cabeceras para generar URLs https://
+        $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

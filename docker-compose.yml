@@ -1,7 +1,9 @@
 services:
   # Aplicación Laravel -> http://localhost:8000
   app:
-    build: .
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.local
     container_name: ecommerce_app
     ports:
       - "8000:8000"

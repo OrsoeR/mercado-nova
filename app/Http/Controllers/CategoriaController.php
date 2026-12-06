@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 class CategoriaController extends Controller
+
 {
     public function index(): View
     {

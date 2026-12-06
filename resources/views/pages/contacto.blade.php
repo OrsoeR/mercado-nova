@@ -13,7 +13,7 @@
         </div>
         <div class="card">
             <h3>✉️ Correo</h3>
-            <p>contacto@mercadonova.mx</p>
+            <p>mercadonova085@gmail.com</p>
         </div>
         <div class="card">
             <h3>💬 Redes sociales</h3>

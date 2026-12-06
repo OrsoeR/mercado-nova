@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Mail\LoginOtpMail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -21,7 +24,7 @@ class LoginController extends Controller
     }
 
     /**
-     * Verifica las credenciales e inicia la sesión.
+     * Verifica las credenciales y solicita el segundo factor OTP.
      */
     public function login(Request $request): RedirectResponse
     {
@@ -34,7 +37,8 @@ class LoginController extends Controller
             'password.required' => 'La contraseña es obligatoria.',
         ]);
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        // Validar las credenciales sin iniciar la sesión autenticada.
+        if (!Auth::validate($credentials)) {
             Log::channel('autenticacion')->warning(
                 'Intento de inicio de sesión fallido',
                 [
@@ -49,12 +53,67 @@ class LoginController extends Controller
             ]);
         }
 
-        $request->session()->regenerate();
+        // Recuperar al usuario validado.
+        $user = Auth::getProvider()->retrieveByCredentials([
+            'email' => $credentials['email'],
+        ]);
 
-        $user = Auth::user();
+        if (!$user) {
+            throw ValidationException::withMessages([
+                'email' => 'No se pudo identificar al usuario.',
+            ]);
+        }
+
+        // Eliminar códigos anteriores del usuario.
+        $user->loginOtps()->delete();
+
+        // Generar código OTP de seis dígitos.
+        $code = (string) random_int(100000, 999999);
+
+        // Guardar únicamente el hash del código.
+        $user->loginOtps()->create([
+            'code_hash' => Hash::make($code),
+            'expires_at' => now()->addMinutes(5),
+        ]);
+
+        // Guardar temporalmente el usuario pendiente de verificación.
+        $request->session()->put('otp_user_id', $user->id);
+        $request->session()->put(
+            'otp_remember',
+            $request->boolean('remember')
+        );
+
+        // Enviar código al correo del usuario.
+        try {
+            Mail::to($user->email)->send(
+                new LoginOtpMail($code, $user->name)
+            );
+        } catch (\Throwable $e) {
+            // Eliminar el OTP si el correo no pudo enviarse.
+            $user->loginOtps()->delete();
+
+            $request->session()->forget([
+                'otp_user_id',
+                'otp_remember',
+            ]);
+
+            Log::channel('autenticacion')->error(
+                'Error al enviar correo OTP',
+                [
+                    'user_id' => $user->id,
+                    'email' => $user->email,
+                    'error' => $e->getMessage(),
+                    'fecha' => now()->toDateTimeString(),
+                ]
+            );
+
+            throw ValidationException::withMessages([
+                'email' => 'No fue posible enviar el código de verificación. Intenta nuevamente.',
+            ]);
+        }
 
         Log::channel('autenticacion')->info(
-            'Inicio de sesión correcto',
+            'Credenciales correctas, verificación OTP enviada',
             [
                 'user_id' => $user->id,
                 'email' => $user->email,
@@ -65,8 +124,8 @@ class LoginController extends Controller
         );
 
         return redirect()
-            ->route($user->dashboardRoute())
-            ->with('success', "Bienvenido, {$user->name}.");
+            ->route('otp.show')
+            ->with('success', 'Te enviamos un código de verificación a tu correo.');
     }
 
     /**

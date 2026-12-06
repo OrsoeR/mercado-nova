@@ -30,13 +30,18 @@ class VentasInventarioTest extends TestCase
             'usuario_id' => $vendedor->id,
         ]);
 
-        $this->actingAs($cliente)
+        $response = $this->actingAs($cliente)
             ->post(route('ventas.store'), [
                 'producto_id' => $producto->id,
                 'fecha' => now()->toDateString(),
             ])
-            ->assertRedirect(route('ventas.index'))
             ->assertSessionHasNoErrors();
+
+        $venta = Venta::where('producto_id', $producto->id)
+            ->where('cliente_id', $cliente->id)
+            ->firstOrFail();
+
+        $response->assertRedirect('/ventas/' . $venta->id);
 
         $this->assertDatabaseHas('ventas', [
             'producto_id' => $producto->id,

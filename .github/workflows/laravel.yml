@@ -1,0 +1,62 @@
+name: Laravel CI
+
+# Se ejecuta en cada push (cualquier rama) y en cada pull request hacia main.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  laravel-tests:
+    name: Migraciones, seeders y pruebas
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      # composer.lock exige PHP 8.4 o superior.
+      - name: Instalar PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, pdo_sqlite, sqlite3, zip, intl, fileinfo, gd
+          coverage: none
+
+      - name: Cache de dependencias de Composer
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Instalar dependencias de Composer
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Configurar entorno
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Configurar SQLite
+        run: touch database/database.sqlite
+
+      - name: Ejecutar migraciones
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ${{ github.workspace }}/database/database.sqlite
+        run: php artisan migrate --force
+
+      - name: Ejecutar seeders
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ${{ github.workspace }}/database/database.sqlite
+        run: php artisan db:seed --force
+
+      # phpunit.xml ya usa SQLite en memoria para las pruebas.
+      - name: Ejecutar pruebas automáticas
+        run: php artisan test
