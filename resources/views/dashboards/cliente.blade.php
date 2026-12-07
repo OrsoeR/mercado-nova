@@ -12,27 +12,30 @@
     </div>
 
     <div class="grid">
-        <div class="card option">
+
+        <a href="{{ route('catalogo.index') }}" class="card option" style="text-decoration:none;color:inherit;">
             <div class="icon">🛍️</div>
             <h3>Catálogo</h3>
             <p class="muted">Explora café, cacao, miel y artesanías.</p>
-        </div>
-        <div class="card option">
+        </a>
+
+        <a href="{{ route('carrito.index') }}" class="card option" style="text-decoration:none;color:inherit;">
             <div class="icon">🛒</div>
             <h3>Mi carrito</h3>
             <p class="muted">Revisa los productos que vas a comprar.</p>
-        </div>
-        <div class="card option">
+        </a>
+
+        <a href="{{ route('pedidos.index') }}" class="card option" style="text-decoration:none;color:inherit;">
             <div class="icon">📦</div>
             <h3>Mis pedidos</h3>
-            <p class="muted">Consulta el estado de tus compras.</p>
-        </div>
+            <p class="muted">Consulta tus compras registradas.</p>
+        </a>
+
         <div class="card option">
             <div class="icon">👤</div>
             <h3>Mi perfil</h3>
             <p class="muted">{{ auth()->user()->email }}</p>
         </div>
-    </div>
 
-    <p class="muted" style="margin-top:1.5rem; font-size:.9rem;">Catálogo, carrito y pedidos se habilitarán en la siguiente entrega.</p>
+    </div>
 @endsection

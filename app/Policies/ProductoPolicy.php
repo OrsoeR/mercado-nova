@@ -13,7 +13,7 @@ class ProductoPolicy
             User::ROLE_CLIENTE,
             User::ROLE_EMPLEADO,
             User::ROLE_GERENTE,
-            'administrador'
+            User::ROLE_ADMINISTRADOR
         );
     }
 
@@ -25,25 +25,28 @@ class ProductoPolicy
     public function create(User $user): bool
     {
         return $user->hasRole(
+            User::ROLE_EMPLEADO,
             User::ROLE_GERENTE,
-            'administrador'
+            User::ROLE_ADMINISTRADOR
         );
     }
 
     public function update(User $user, Producto $producto): bool
     {
-        return $user->hasRole('administrador')
+        return $user->isAdministrador()
             || (
-                $user->hasRole(User::ROLE_GERENTE)
+                ($user->hasRole(User::ROLE_EMPLEADO)
+                    || $user->isGerente())
                 && $producto->usuario_id === $user->id
             );
     }
 
     public function delete(User $user, Producto $producto): bool
     {
-        return $user->hasRole('administrador')
+        return $user->isAdministrador()
             || (
-                $user->hasRole(User::ROLE_GERENTE)
+                ($user->hasRole(User::ROLE_EMPLEADO)
+                    || $user->isGerente())
                 && $producto->usuario_id === $user->id
             );
     }
