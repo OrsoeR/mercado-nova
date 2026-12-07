@@ -224,17 +224,28 @@ http://127.0.0.1:8000
 
 ## 11. Ejecutar las pruebas automatizadas
 
-Para ejecutar todas las pruebas:
+Para ejecutar todas las pruebas de forma local:
 
 ```bash
 php artisan test
 ```
 
-**Resultado de la última ejecución registrada durante el desarrollo:**
+Las pruebas usan SQLite en memoria (configurado en `phpunit.xml`), así que no modifican la base de datos de desarrollo.
 
-- 28 pruebas aprobadas.
-- 134 aserciones.
-- 0 pruebas fallidas.
+**Archivos de prueba:**
+
+| Archivo | Qué valida |
+|---|---|
+| `tests/Feature/CicdBasicoTest.php` | Páginas principales, login, dashboard protegido, registro y creación de productos (7 pruebas) |
+| `tests/Feature/AuthAndRolesTest.php` | Autenticación y acceso según el rol (9 pruebas) |
+| `tests/Feature/PermisosCatalogoTest.php` | Permisos sobre productos y categorías (10 pruebas) |
+| `tests/Feature/VentasInventarioTest.php` | Ventas y control de inventario (6 pruebas) |
+| `tests/Feature/RelacionCategoriasUsuarioTest.php` | Relación entre categorías y usuarios (1 prueba) |
+| `tests/Feature/ExampleTest.php` y `tests/Unit/ExampleTest.php` | Pruebas base de Laravel (2 pruebas) |
+
+**Total: 35 pruebas.**
+
+**Relación con la integración continua:** estas mismas pruebas se ejecutan automáticamente en GitHub Actions (`.github/workflows/laravel.yml`) en cada push y en cada pull request hacia `main`. Si alguna falla, el pipeline queda en rojo y el cambio no se despliega.
 
 ## 12. Estructura principal del proyecto
 
