@@ -6,7 +6,7 @@ El proyecto permite administrar un catálogo de productos, gestionar carritos de
 
 **Repositorio:** https://github.com/OrsoeR/mercado-nova
 
-**Rama principal de trabajo:** `mini-proyecto-2`
+**Rama principal de trabajo:** `ci-cd`
 
 ---
 
